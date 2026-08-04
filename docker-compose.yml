@@ -1,0 +1,11 @@
+services:
+  fan-teardown:
+    build: .
+    container_name: fan-teardown
+    restart: unless-stopped
+    networks:
+      - wifi-uganda
+
+networks:
+  wifi-uganda:
+    external: true

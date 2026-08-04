@@ -1,0 +1,465 @@
+<!DOCTYPE html> <html lang="en"> <head> <meta charset="utf-8" /> <meta name="viewport" content="width=device-width, 
+initial-scale=1, maximum-scale=1, user-scalable=no" /> <title>Standing Fan — 3D Teardown</title> <style>
+  :root{
+    --bg-0:#0c0e11; --bg-1:#14181d; --ink:#e9edf2; --ink-dim:#8a95a3; --line:rgba(255,255,255,.10); --amber:#ffab2e; 
+    --amber-soft:rgba(255,171,46,.16); --cyan:#4fd6c8; --panel:rgba(16,19,23,.78); --mono: ui-monospace, "SF Mono", "Roboto 
+    Mono", Menlo, Consolas, monospace; --sans: "Helvetica Neue", Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, 
+    sans-serif;
+  }
+  *{box-sizing:border-box} 
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--bg-0);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none} 
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab} canvas.grabbing{cursor:grabbing}
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:3}
+  .callout{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:var(--mono); 
+    font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan); background:rgba(8,12,14,.72);border:1px 
+    solid rgba(79,214,200,.35);border-radius:2px; padding:3px 7px 2px;opacity:0;transition:opacity .18s linear}
+  .callout::before{content:"";position:absolute;left:-5px;top:50%;width:4px;height:4px;margin-top:-2px; 
+    background:var(--cyan);border-radius:50%}
+  /* ---------- control plate ---------- */
+  #plate{position:fixed;z-index:5;top:18px;left:18px;width:296px;
+    background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px); border:1px solid 
+    var(--line);border-radius:4px; box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05)}
+  .head{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start} .head 
+  h1{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em} .head p{margin:3px 0 
+  0;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-dim)}
+  #lamp{width:9px;height:9px;border-radius:50%;background:#2a2f36;margin:5px 0 0 auto;flex:none;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:all .25s}
+  #lamp.live{background:var(--amber);box-shadow:0 0 12px 2px var(--amber-soft), 0 0 4px var(--amber)}
+  .body{padding:6px 16px 14px} .row{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.055)} 
+  .row:last-child{border-bottom:0} 
+  .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-dim);
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:8px} .lbl b{color:var(--ink);font-weight:500} 
+  button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none} .btn{width:100%;padding:10px 
+  12px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.035);
+    font-size:12.5px;letter-spacing:.01em;display:flex;align-items:center;justify-content:space-between; transition:background 
+    .15s,border-color .15s,color .15s}
+  .btn:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.2)} .btn 
+  kbd{font-family:var(--mono);font-size:9px;color:var(--ink-dim);border:1px solid var(--line);
+    border-radius:2px;padding:2px 5px;letter-spacing:.06em} 
+  .btn.on{background:var(--amber-soft);border-color:rgba(255,171,46,.5);color:#ffd79b} 
+  .btn.tear{background:rgba(79,214,200,.10);border-color:rgba(79,214,200,.35);color:#a9f0e6} 
+  .btn.tear:hover{background:rgba(79,214,200,.18)} .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px} .seg 
+  button{padding:9px 0;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.03);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink-dim);transition:all .15s} .seg 
+  button:hover{background:rgba(255,255,255,.08);color:var(--ink)} .seg 
+  button.sel{background:var(--amber-soft);border-color:rgba(255,171,46,.5);color:#ffd79b} 
+  .seg.three{grid-template-columns:repeat(3,1fr)} 
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:rgba(255,255,255,.14);
+    border-radius:2px;outline:none;margin:6px 0 2px} 
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+    background:var(--ink);border:3px solid var(--bg-1);cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25)} 
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);
+    border:3px solid var(--bg-1);cursor:pointer} /* signature: instrument readout */
+  #readout{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(255,255,255,.07);
+    border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:2px}
+  #readout div{background:#0e1114;padding:9px 10px} readout 
+  #span{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.2em;color:var(--ink-dim);text-transform:uppercase} 
+  #readout strong{display:block;font-family:var(--mono);font-size:19px;font-weight:400;letter-spacing:-.02em;
+    color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums}
+  #readout strong i{font-style:normal;font-size:10px;color:var(--ink-dim);margin-left:2px}
+  .foot{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:14px; 
+    font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}
+  .foot button{color:var(--ink-dim);letter-spacing:.14em;font-family:var(--mono);font-size:9px;text-transform:uppercase} .foot 
+  button:hover{color:var(--ink)} .foot button.act{color:var(--amber)}
+  #hint{position:fixed;left:18px;bottom:16px;z-index:4;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.14em;text-transform:uppercase;color:#5d6773;line-height:1.7;pointer-events:none}
+  #tip{position:fixed;z-index:6;pointer-events:none;font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+    text-transform:uppercase;background:rgba(10,13,16,.9);border:1px solid var(--line);border-radius:2px; padding:4px 
+    8px;opacity:0;transition:opacity .12s;transform:translate(12px,-50%)}
+  #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(8px);z-index:7;
+    background:rgba(10,13,16,.92);border:1px solid rgba(255,171,46,.45);color:#ffd79b;border-radius:3px; padding:9px 
+    15px;font-size:12px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)} 
+  #loading{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--bg-0);
+    font-family:var(--mono);font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--ink-dim); 
+    transition:opacity .4s;}
+  #loading.gone{opacity:0;pointer-events:none} fold{display:none}
+  @media (max-width:720px){
+    #plate{top:auto;bottom:0;left:0;right:0;width:auto;border-radius:12px 12px 0 0;border-bottom:0;
+      max-height:76vh;overflow:auto}
+    #plate.min .body,#plate.min .foot{display:none} fold{display:block;margin:5px 0 0 
+    #8px;font-family:var(--mono);font-size:14px;color:var(--ink-dim);line-height:1} hint{display:none}
+    .head{position:sticky;top:0;background:var(--panel)}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important}} </style> </head> <body> <canvas 
+id="c"></canvas> <div id="labels"></div> <div id="tip"></div> <div id="toast"></div> <section id="plate">
+  <div class="head"> <div> <h1>Standing Fan</h1> <p>16" pedestal · 3 speeds</p> </div> <button id="fold" 
+    title="Collapse">—</button> <i id="lamp"></i>
+  </div> <div class="body"> <div class="row"> <div class="lbl">Mains <b id="plugState">Unplugged</b></div> <button class="btn" 
+      id="plugBtn"><span>Plug into socket</span><kbd>P</kbd></button>
+    </div> <div class="row"> <div class="lbl">Power</div> <button class="btn" id="powerBtn"><span>Turn 
+      on</span><kbd>Space</kbd></button>
+    </div> <div class="row"> <div class="lbl">Speed</div> <div class="seg" id="speedSeg"> <button 
+        data-s="0">Off</button><button data-s="1">1</button><button data-s="2">2</button><button data-s="3">3</button>
+      </div> </div> <div class="row"> <div class="lbl">Oscillation <b id="oscState">Off</b></div> <button class="btn" 
+      id="oscBtn" style="margin-bottom:6px"><span>Start swinging</span><kbd>O</kbd></button> <div class="seg three" 
+      id="oscSeg">
+        <button data-r="30">30°</button><button data-r="60">60°</button><button data-r="90">90°</button> </div> </div> <div 
+    class="row">
+      <div class="lbl">Head tilt <b id="tiltVal">0°</b></div> <input type="range" id="tilt" min="-18" max="26" value="0" 
+      step="1" />
+    </div> <div class="row"> <div id="readout"> <div><span>Blade speed</span><strong id="rpm">0<i>rpm</i></strong></div> 
+        <div><span>Head angle</span><strong id="ang">0<i>°</i></strong></div>
+      </div> </div> <div class="row"> <button class="btn tear" id="explodeBtn"><span>Disassemble</span><kbd>E</kbd></button> 
+    </div>
+  </div> <div class="foot"> <button id="resetBtn">Reset view</button> <button id="soundBtn">Sound off</button> <button id="colorBtn">Colors off</button> </div>
+</section> <div id="hint">Drag to orbit · scroll to zoom · right-drag to pan<br>Click the base buttons or the plug in the 
+scene</div> <div id="loading">Assembling…</div> <script 
+src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script> <script> (function(){ "use strict"; const T 
+= THREE; const DEG = Math.PI/180; const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)); const lerp=(a,b,t)=>a+(b-a)*t; const 
+easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; /* ------------------------------------------------------------------ state */ 
+const S = {
+  plugged:false, plugT:0, // 0 = loose on floor, 1 = in the socket
+  power:false, speed:2, osc:false, oscRange:60, oscPhase:0,
+  tilt:0, exploded:false, expT:0, spin:0, spinTarget:0, sound:false, colorful:false
+};
+const SPEED_RAD = [0, 9.5, 16, 23]; // rad/s per speed setting
+/* ------------------------------------------------------------- renderer */ const canvas = document.getElementById('c'); const 
+renderer = new T.WebGLRenderer({canvas, antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2)); 
+renderer.setSize(innerWidth, innerHeight); renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = 
+T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = 
+T.PCFSoftShadowMap; renderer.physicallyCorrectLights = false; const scene = new T.Scene(); scene.background = new 
+T.Color(0x0c0e11); scene.fog = new T.Fog(0x0c0e11, 7, 24); const camera = new T.PerspectiveCamera(42, innerWidth/innerHeight, 
+0.1, 100); camera.position.set(2.7, 2.0, 3.9); /* --------------------------------------------------------------- lights */ 
+scene.add(new T.HemisphereLight(0x9db6d6, 0x14161a, .38)); const key = new T.DirectionalLight(0xfff3e2, 2.1); 
+key.position.set(3.4, 6.2, 4.2); key.castShadow = true; key.shadow.mapSize.set(2048,2048); key.shadow.camera.near = 1; 
+key.shadow.camera.far = 18; key.shadow.camera.left=-4.5; key.shadow.camera.right=4.5; key.shadow.camera.top=5; 
+key.shadow.camera.bottom=-1; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; scene.add(key); const fill = new 
+T.DirectionalLight(0x9ec3ff, .55); fill.position.set(-4.5, 2.4, 2.5); scene.add(fill); const rim = new 
+T.DirectionalLight(0xffd9a8, .7); rim.position.set(-1.5, 3.0, -5.0); scene.add(rim); /* 
+------------------------------------------------------------ materials */ const M = {
+  shell: new T.MeshStandardMaterial({color:0xe7e4dc, roughness:.55, metalness:.04}), shell2: new 
+  T.MeshStandardMaterial({color:0xd8d4cb, roughness:.6, metalness:.04}), dark: new T.MeshStandardMaterial({color:0x25282e, 
+  roughness:.6, metalness:.15}), rubber: new T.MeshStandardMaterial({color:0x15171b, roughness:.9, metalness:.02}), wire: new 
+  T.MeshStandardMaterial({color:0xb9c2cc, roughness:.34, metalness:.92}), chrome: new T.MeshStandardMaterial({color:0xd2d8de, 
+  roughness:.2, metalness:1.0}), brass: new T.MeshStandardMaterial({color:0xd8c078, roughness:.25, metalness:1.0}), blade: new 
+  T.MeshStandardMaterial({color:0xf1eee7, roughness:.4, metalness:.05,
+            side:T.DoubleSide, transparent:true, opacity:1}), led: new T.MeshStandardMaterial({color:0x3a1c00, roughness:.35, 
+  emissive:0xff8c1a, emissiveIntensity:0}), floor: new T.MeshStandardMaterial({color:0x171a1f, roughness:.94, metalness:.0}), 
+  wall: new T.MeshStandardMaterial({color:0x1d2127, roughness:.96, metalness:.0}), plate: new
+  T.MeshStandardMaterial({color:0xdedbd3, roughness:.5, metalness:.05}), hole: new T.MeshStandardMaterial({color:0x08090b,
+  roughness:1}), cord: new T.MeshStandardMaterial({color:0x15171b, roughness:.85, metalness:.05})
+};
+const PALETTE = {
+  off: { shell:0xe7e4dc, shell2:0xd8d4cb, blade:0xf1eee7, dark:0x25282e },
+  on:  { shell:0x2f8f83, shell2:0x1f6b62, blade:0xf7ead2, dark:0x1f3230 }
+};
+const CORD_COLOR = { unplugged: new T.Color(0x15171b), plugged: new T.Color(0xffab2e) };
+function applyPalette(colorful){
+  const p = colorful ? PALETTE.on : PALETTE.off;
+  M.shell.color.setHex(p.shell); M.shell2.color.setHex(p.shell2); M.blade.color.setHex(p.blade); M.dark.color.setHex(p.dark);
+}
+/* ---------------------------------------------------------------- room */ const floor = new T.Mesh(new 
+T.PlaneGeometry(40,40), M.floor); floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor); const wall = 
+new T.Mesh(new T.PlaneGeometry(24,9), M.wall); wall.position.set(0, 4.5, -2.62); wall.receiveShadow = true; scene.add(wall); 
+const skirt = new T.Mesh(new T.BoxGeometry(24, .16, .05), M.dark); skirt.position.set(0, .08, -2.58); scene.add(skirt); /* 
+-------------------------------------------------------------- socket */ const SOCKET = new T.Vector3(1.18, .46, -2.58); 
+(function buildSocket(){
+  const g = new T.Group(); g.position.copy(SOCKET); const face = new T.Mesh(new T.BoxGeometry(.26,.36,.022), M.plate); 
+  face.castShadow = true; g.add(face); const inner = new T.Mesh(new T.CylinderGeometry(.085,.085,.024,28), M.plate); 
+  inner.rotation.x = Math.PI/2; inner.position.z = .004; g.add(inner);
+  // two slots + earth pin
+  [[-.032,.035],[.032,.035]].forEach(p=>{ const s = new T.Mesh(new T.BoxGeometry(.011,.042,.02), M.hole); s.position.set(p[0], 
+    p[1], .014); g.add(s);
+  });
+  const e = new T.Mesh(new T.CylinderGeometry(.009,.009,.02,10), M.hole); e.rotation.x = Math.PI/2; 
+  e.position.set(0,-.032,.014); g.add(e); [[0,.155],[0,-.155]].forEach(p=>{
+    const sc = new T.Mesh(new T.CylinderGeometry(.008,.008,.008,8), M.chrome); sc.rotation.x = Math.PI/2; 
+    sc.position.set(p[0],p[1],.014); g.add(sc);
+  });
+  scene.add(g);
+})();
+/* -------------------------------------------------------- part registry */ const parts = []; const labelLayer = 
+document.getElementById('labels'); function part(obj, name, off, labelOff){
+  obj.userData.partName = name; parts.push({ obj, name, home: obj.position.clone(), off: off || new T.Vector3(), lo: labelOff 
+    || new T.Vector3(0,.14,0),
+    el: (function(){ const d=document.createElement('div'); d.className='callout'; d.textContent=name; 
+                     labelLayer.appendChild(d); return d; })()
+  });
+  return obj;
+}
+function shadowize(o, cast){ o.traverse(n=>{ if(n.isMesh){ n.castShadow = cast!==false; n.receiveShadow = true; } }); return o;
+}
+/* ------------------------------------------------------------ fan build */ const fan = new T.Group(); scene.add(fan); /* 
+base -------------------------------------------------------------- */ const base = new T.Group(); {
+  const pts = [[0,0],[.58,0],[.615,.016],[.622,.05],[.60,.086],[.53,.106],[.40,.116],[.22,.122],[.10,.126],[0,.128]] 
+    .map(p=>new T.Vector2(p[0],p[1]));
+  const dish = new T.Mesh(new T.LatheGeometry(pts, 72), M.shell); base.add(dish); const foot = new T.Mesh(new 
+  T.TorusGeometry(.585,.018,8,72), M.rubber); foot.rotation.x = Math.PI/2; foot.position.y = .012; base.add(foot); const 
+  collar = new T.Mesh(new T.CylinderGeometry(.105,.115,.05,32), M.shell2); collar.position.y = .135; base.add(collar);
+}
+// speed buttons on the base
+const baseButtons = []; for(let i=0;i<4;i++){ const x = -.165 + i*.11; const b = new T.Mesh(new 
+  T.CylinderGeometry(.036,.038,.034,22), M.dark); b.position.set(x, .098, .375); b.userData.action = {type:'speed', value:i}; 
+  b.userData.partName = i===0 ? 'Off button' : 'Speed '+i; base.add(b); baseButtons.push(b); const cap = new T.Mesh(new 
+  T.CylinderGeometry(.026,.026,.005,20), M.led.clone()); cap.position.set(x, .116, .375); cap.userData.isCap = true; 
+  b.userData.cap = cap; base.add(cap);
+}
+const led = new T.Mesh(new T.SphereGeometry(.016,14,12), M.led); led.position.set(0, .112, .478); base.add(led); 
+shadowize(base); fan.add(part(base, 'Weighted base', new T.Vector3(0,0,0), new T.Vector3(0,.2,.45))); /* pole 
+--------------------------------------------------------------- */ const poleLower = new T.Group(); {
+  const p = new T.Mesh(new T.CylinderGeometry(.074,.078,.84,28), M.shell); p.position.y = .55; poleLower.add(p); const ring = 
+  new T.Mesh(new T.CylinderGeometry(.086,.086,.05,28), M.shell2); ring.position.y = .965; poleLower.add(ring); const knob = 
+  new T.Mesh(new T.CylinderGeometry(.022,.022,.05,16), M.dark); knob.rotation.z = Math.PI/2; knob.position.set(.088,.965,0); 
+  poleLower.add(knob);
+}
+shadowize(poleLower); fan.add(part(poleLower, 'Lower column', new T.Vector3(0,.30,0), new T.Vector3(.16,.1,0))); const 
+poleUpper = new T.Group(); {
+  const p = new T.Mesh(new T.CylinderGeometry(.054,.056,.72,24), M.chrome); p.position.y = 1.30; poleUpper.add(p);
+}
+shadowize(poleUpper); fan.add(part(poleUpper, 'Telescopic stem', new T.Vector3(0,.70,0), new T.Vector3(.14,.1,0))); /* head 
+--------------------------------------------------------------- */ const headYaw = new T.Group(); 
+headYaw.position.set(0,1.62,0); fan.add(headYaw); part(headYaw, 'Yoke & oscillator', new T.Vector3(0,.95,0), new 
+T.Vector3(-.30,-.22,0)); {
+  const yoke = new T.Mesh(new T.BoxGeometry(.15,.24,.15), M.shell); yoke.position.set(0,-.11,-.10); const knuckle = new 
+  T.Mesh(new T.CylinderGeometry(.075,.075,.17,20), M.shell2); knuckle.rotation.z = Math.PI/2; 
+  knuckle.position.set(0,.01,-.10); headYaw.add(shadowize(yoke), shadowize(knuckle));
+}
+const headTilt = new T.Group(); headYaw.add(headTilt); /* motor housing */ const motor = new T.Group(); { const prof = 
+  [[0,-.44],[.07,-.445],[.14,-.43],[.185,-.395],[.205,-.34],[.212,-.22],[.213,-.10],[.205,-.055],[.14,-.05],[.088,-.05]]
+    .map(p=>new T.Vector2(p[0],p[1])); const shell = new T.Mesh(new T.LatheGeometry(prof, 48), M.shell); shell.rotation.x = 
+  Math.PI/2; motor.add(shell);
+  // cooling fins
+  for(let i=0;i<14;i++){ const a = i/14*Math.PI*2; const f = new T.Mesh(new T.BoxGeometry(.012,.028,.20), M.shell2); 
+    f.position.set(Math.cos(a)*.206, Math.sin(a)*.206, -.24); f.rotation.z = a; motor.add(f);
+  }
+  const back = new T.Mesh(new T.SphereGeometry(.085,20,14), M.dark); back.position.z = -.45; motor.add(back); const shaft = 
+  new T.Mesh(new T.CylinderGeometry(.028,.028,.14,16), M.chrome); shaft.rotation.x = Math.PI/2; shaft.position.z = .0; 
+  motor.add(shaft);
+}
+shadowize(motor); headTilt.add(part(motor, 'Motor housing', new T.Vector3(0,0,-1.05), new T.Vector3(0,.30,0))); /* guards */ 
+const R_RIM = .655; function guard(front){
+  const g = new T.Group(); const cz = front ? .36 : -.05; const rz = front ? .09 : .076; const zAt = r => cz + 
+  (rz-cz)*Math.pow(r/R_RIM, 4); const spokes = 24; const skew = front ? 0 : .5; for(let k=0;k<spokes;k++){
+    const a = (k+skew)/spokes*Math.PI*2, pts=[]; for(let s=0;s<=12;s++){ const r = .035 + ((front? R_RIM : 
+      R_RIM-.008)-.035)*(s/12); pts.push(new T.Vector3(Math.cos(a)*r, Math.sin(a)*r, zAt(r)));
+    }
+    const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 14, .0055, 5, false), M.wire); m.castShadow = false; 
+    m.receiveShadow = false; g.add(m);
+  }
+  [.15,.27,.39,.50,.585].forEach(r=>{ const t = new T.Mesh(new T.TorusGeometry(r, .0055, 5, 64), M.wire); t.position.z = 
+    zAt(r); g.add(t);
+  });
+  const hub = new T.Mesh(new T.SphereGeometry(.05,18,12), M.chrome); hub.scale.z = .6; hub.position.z = cz + (front? .01 : 
+  -.01); hub.castShadow = true; g.add(hub); const ring = new T.Mesh(new T.TorusGeometry(front ? R_RIM+.014 : R_RIM+.002, front 
+  ? .017 : .011, 10, 90), M.chrome); ring.position.z = rz; ring.castShadow = true; g.add(ring); if(front){
+    const clip = new T.Mesh(new T.BoxGeometry(.05,.10,.03), M.chrome); clip.position.set(0,-R_RIM-.02,rz); clip.castShadow = 
+    true; g.add(clip);
+  }
+  return g;
+}
+const rearGuard = guard(false); headTilt.add(part(rearGuard, 'Rear guard', new T.Vector3(0,0,-.48), new T.Vector3(0,.72,0))); 
+const frontGuard = guard(true); headTilt.add(part(frontGuard, 'Front guard', new T.Vector3(0,0,.88), new T.Vector3(0,.72,0))); 
+/* blades */ function bladeGeometry(){
+  const rIn=.088, rOut=.55, RS=28, CS=10, TH=.007; const maxHalf = 34*DEG, tanP = Math.tan(19*DEG); const surf=[]; for(let 
+  i=0;i<=RS;i++){
+    const u=i/RS, r=rIn+(rOut-rIn)*u; let f = .34 + .66*Math.sin(Math.PI*Math.min(1,.18+.82*u)); if(u>.85){ const 
+    k=(u-.85)/.15; f *= Math.sqrt(Math.max(0,1-k*k*.94)); } const half = maxHalf*f, row=[]; for(let j=0;j<=CS;j++){
+      const t=j/CS-.5, a=t*2*half; const z = -t*2*half*r*tanP + .05*(.25-t*t)*u; row.push(new T.Vector3(Math.cos(a)*r, 
+      Math.sin(a)*r, z));
+    }
+    surf.push(row);
+  }
+  const pos=[], idx=[], N=(RS+1)*(CS+1); for(const dir of [1,-1]) for(let i=0;i<=RS;i++) for(let j=0;j<=CS;j++){ const 
+    p=surf[i][j]; pos.push(p.x, p.y, p.z + dir*TH);
+  }
+  const f=(i,j)=>i*(CS+1)+j; for(let i=0;i<RS;i++) for(let j=0;j<CS;j++){ const a=f(i,j), b=f(i+1,j), c=f(i+1,j+1), 
+    d=f(i,j+1); idx.push(a,b,c, a,c,d); idx.push(N+a,N+c,N+b, N+a,N+d,N+c);
+  }
+  const strip=(list)=>{ for(let k=0;k<list.length-1;k++){ const a=list[k], b=list[k+1]; idx.push(a,b,N+b, a,N+b,N+a); } }; 
+  const e1=[],e2=[],e3=[],e4=[]; for(let i=0;i<=RS;i++){ e1.push(f(i,0)); e2.push(f(i,CS)); } for(let j=0;j<=CS;j++){ 
+  e3.push(f(0,j)); e4.push(f(RS,j)); } strip(e1); strip(e2); strip(e3); strip(e4); const g = new T.BufferGeometry(); 
+  g.setAttribute('position', new T.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const bladeAsm = new T.Group(); bladeAsm.position.z = .13; { const hub = new T.Mesh(new T.CylinderGeometry(.088,.082,.13,26), 
+  M.shell2); hub.rotation.x = Math.PI/2; hub.position.z = -.045; bladeAsm.add(hub); const bg = bladeGeometry(); for(let 
+  i=0;i<5;i++){
+    const b = new T.Mesh(bg, M.blade); b.rotation.z = i/5*Math.PI*2; bladeAsm.add(b);
+  }
+}
+shadowize(bladeAsm); headTilt.add(part(bladeAsm, 'Blade assembly', new T.Vector3(0,0,.06), new T.Vector3(0,.60,0))); const 
+capNut = new T.Group(); capNut.position.z = .20; {
+  const n = new T.Mesh(new T.CylinderGeometry(.052,.058,.055,6), M.dark); n.rotation.x = Math.PI/2; capNut.add(n); const w = 
+  new T.Mesh(new T.TorusGeometry(.055,.008,8,24), M.chrome); w.position.z = -.03; capNut.add(w);
+}
+shadowize(capNut); headTilt.add(part(capNut, 'Spinner nut', new T.Vector3(0,0,.46), new T.Vector3(0,.16,0))); /* 
+--------------------------------------------------------- cord & plug */ const plugGroup = new T.Group(); {
+  const body = new T.Mesh(new T.BoxGeometry(.115,.135,.11), M.dark); body.position.z = .055; plugGroup.add(body); const nose = 
+  new T.Mesh(new T.CylinderGeometry(.058,.058,.03,20), M.dark); nose.rotation.x = Math.PI/2; nose.position.z = -.005; 
+  plugGroup.add(nose); [[-.032,.035],[.032,.035]].forEach(p=>{
+    const pin = new T.Mesh(new T.BoxGeometry(.010,.038,.115), M.brass); pin.position.set(p[0],p[1],-.07); plugGroup.add(pin);
+  });
+  const e = new T.Mesh(new T.CylinderGeometry(.008,.008,.115,10), M.brass); e.rotation.x = Math.PI/2; 
+  e.position.set(0,-.032,-.07); plugGroup.add(e); plugGroup.traverse(n=>{ if(n.isMesh){ n.castShadow=true; 
+  n.receiveShadow=true;
+    n.userData.action={type:'plug'}; n.userData.partName='Mains plug'; }});
+}
+scene.add(plugGroup); const PLUG_OUT = new T.Vector3(1.02, .075, -1.30); const PLUG_IN = new T.Vector3(SOCKET.x, SOCKET.y, 
+SOCKET.z + .135); const cordA = [new T.Vector3(0,.055,-.44), new T.Vector3(.28,.05,-.74), new T.Vector3(.58,.05,-.98), new 
+T.Vector3(.84,.05,-1.13)]; const cordB = [new T.Vector3(0,.055,-.44), new T.Vector3(.46,.05,-.98), new 
+T.Vector3(.98,.05,-1.68), new T.Vector3(1.18,.14,-2.16)]; const cordMesh = new T.Mesh(new T.BufferGeometry(), M.cord);
+cordMesh.castShadow = true; scene.add(cordMesh); let cordDirty = true; function rebuildCord(){
+  const pts = cordA.map((p,i)=>p.clone().lerp(cordB[i], S.plugT)); pts.push(plugGroup.position.clone().add(new
+  T.Vector3(0,.02,.16))); const geo = new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'catmullrom',.5), 46, .017, 8,
+  false); cordMesh.geometry.dispose(); cordMesh.geometry = geo;
+  M.cord.color.lerpColors(CORD_COLOR.unplugged, CORD_COLOR.plugged, easeIO(clamp(S.plugT,0,1)));
+}
+/* --------------------------------------------------------- controls */ const controls = { target: new T.Vector3(0,1.18,0), 
+  sph: new T.Spherical().setFromVector3(camera.position.clone().sub(new T.Vector3(0,1.18,0))), dT:0, dP:0, dR:0, pan:new 
+  T.Vector3(), goal:null
+};
+(function bindControls(){ const ptrs = new Map(); let mode=0, lastDist=0; const dom = canvas; 
+  dom.addEventListener('contextmenu', e=>e.preventDefault()); dom.addEventListener('pointerdown', e=>{
+    dom.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, 
+    t:performance.now(), moved:false}); mode = (e.button===2 || e.shiftKey) ? 2 : 1; if(ptrs.size===2){ mode=3; lastDist = 
+    twoDist(); } controls.goal = null; dom.style.cursor = 'grabbing'; tip.style.opacity = 0;
+  });
+  dom.addEventListener('pointermove', e=>{ const p = ptrs.get(e.pointerId); if(!p){ hoverTest(e); return; } const dx = 
+    e.clientX-p.x, dy = e.clientY-p.y; p.x=e.clientX; p.y=e.clientY; if(Math.abs(e.clientX-p.sx)+Math.abs(e.clientY-p.sy) > 6) 
+    p.moved = true; if(mode===3 && ptrs.size===2){
+      const d = twoDist(); controls.dR += (lastDist-d)*.006; lastDist = d; panBy(dx*.5, dy*.5);
+    } else if(mode===2){ panBy(dx,dy); }
+    else { controls.dT -= dx*.0055; controls.dP -= dy*.0055; }
+  });
+  const up = e=>{ const p = ptrs.get(e.pointerId); if(p && !p.moved && performance.now()-p.t < 500 && mode!==2) click3D(e); 
+    ptrs.delete(e.pointerId); if(ptrs.size===0){ mode=0; dom.style.cursor = 'grab'; }
+  };
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up); dom.addEventListener('pointerleave', ()=>{ 
+  tip.style.opacity=0; }); dom.addEventListener('wheel', e=>{ e.preventDefault(); controls.goal=null;
+    controls.dR += Math.sign(e.deltaY)*Math.min(Math.abs(e.deltaY),100)*.0045; }, {passive:false}); function twoDist(){ const 
+  a=[...ptrs.values()]; return Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); } function panBy(dx,dy){
+    const d = controls.sph.radius * Math.tan(camera.fov/2*DEG) * 2 / innerHeight; const mx = new 
+    T.Vector3().setFromMatrixColumn(camera.matrix,0).multiplyScalar(-dx*d); const my = new 
+    T.Vector3().setFromMatrixColumn(camera.matrix,1).multiplyScalar( dy*d); controls.pan.add(mx).add(my);
+  }
+})();
+function updateControls(){ const c = controls; if(c.goal){ c.sph.radius = lerp(c.sph.radius, c.goal.r, .09); 
+    c.target.lerp(c.goal.t, .09); if(Math.abs(c.sph.radius-c.goal.r) < .01 && c.target.distanceTo(c.goal.t) < .01) c.goal = 
+    null;
+  }
+  c.sph.theta += c.dT; c.sph.phi += c.dP; c.sph.radius *= (1 + c.dR); c.target.add(c.pan); c.sph.phi = clamp(c.sph.phi, .12, 
+  Math.PI/2 - .015); c.sph.radius = clamp(c.sph.radius, 1.6, 13); c.target.y = clamp(c.target.y, .2, 3.4); c.target.x = 
+  clamp(c.target.x, -3, 3); c.target.z = clamp(c.target.z, -3, 3); c.dT*=.82; c.dP*=.82; c.dR*=.82; c.pan.multiplyScalar(.8); 
+  camera.position.setFromSpherical(c.sph).add(c.target); camera.lookAt(c.target);
+}
+function frameView(explodedView){ controls.goal = explodedView ? {r: clamp(controls.sph.radius*1.22, 4.4, 9), t: new 
+    T.Vector3(0,1.85,0)}
+    : {r: clamp(controls.sph.radius*.85, 3.4, 7), t: new T.Vector3(0,1.18,0)};
+}
+/* --------------------------------------------------------- picking */ const ray = new T.Raycaster(), ndc = new T.Vector2(); 
+const tip = document.getElementById('tip'); function pick(e){
+  ndc.x = (e.clientX/innerWidth)*2-1; ndc.y = -(e.clientY/innerHeight)*2+1; ray.setFromCamera(ndc, camera); const hits = 
+  ray.intersectObjects([fan, plugGroup], true); for(const h of hits){
+    let o = h.object; while(o){ if(o.userData.action || o.userData.partName) return {obj:o, hit:h}; o = o.parent; }
+  }
+  return null;
+}
+function hoverTest(e){ const r = pick(e); if(r && r.obj.userData.partName){ tip.textContent = r.obj.userData.partName; 
+    tip.style.left = e.clientX+'px'; tip.style.top = e.clientY+'px'; tip.style.opacity = 1; canvas.style.cursor = 
+    r.obj.userData.action ? 'pointer' : 'grab';
+  } else { tip.style.opacity = 0; canvas.style.cursor='grab'; }
+}
+function click3D(e){ const r = pick(e); if(!r) return; const a = r.obj.userData.action; if(!a) return; if(a.type === 'plug') 
+  togglePlug(); else if(a.type === 'speed') setSpeed(a.value);
+}
+/* --------------------------------------------------------- behaviour */ const el = id => document.getElementById(id); const 
+toastEl = el('toast'); let toastTimer; function toast(msg){
+  toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = 
+  setTimeout(()=>toastEl.classList.remove('show'), 2200);
+}
+function togglePlug(){ S.plugged = !S.plugged; if(!S.plugged && S.power){ S.power = false; toast('Unplugged — fan winding down'); } else toast(S.plugged ? 'Plugged in' : 'Unplugged'); sync();
+}
+function setPower(on){ if(on && !S.plugged){ toast('No power. Plug it into the socket first.'); return; } if(on && 
+  S.exploded){ toast('The fan is in pieces. Reassemble it first.'); return; } S.power = on; if(on && S.speed === 0) S.speed = 
+  2; sync();
+}
+function setSpeed(n){ if(n === 0){ S.power = false; sync(); return; } if(!S.plugged){ toast('No power. Plug it into the socket first.'); return; } if(S.exploded){ toast('The fan is in pieces. Reassemble it first.'); return; } S.speed = n; S.power = 
+  true; sync();
+}
+function toggleExplode(){ S.exploded = !S.exploded; if(S.exploded && S.power){ S.power = false; } frameView(S.exploded); 
+  sync();
+}
+el('plugBtn').onclick = togglePlug; el('powerBtn').onclick = ()=>setPower(!S.power); el('speedSeg').onclick = e=>{ const 
+b=e.target.closest('button'); if(b) setSpeed(+b.dataset.s); }; el('oscBtn').onclick = ()=>{ S.osc = !S.osc; sync(); }; 
+el('oscSeg').onclick = e=>{ const b=e.target.closest('button'); if(b){ S.oscRange = +b.dataset.r; sync(); } }; 
+el('tilt').oninput = e=>{ S.tilt = +e.target.value; el('tiltVal').textContent = S.tilt+'°'; }; el('explodeBtn').onclick = 
+toggleExplode; el('resetBtn').onclick = ()=>{
+  controls.goal = {r: S.exploded?5.6:4.6, t:new T.Vector3(0, S.exploded?1.85:1.18, 0)}; controls.sph.theta = .60; 
+  controls.sph.phi = 1.12; controls.dT=controls.dP=controls.dR=0;
+};
+el('soundBtn').onclick = ()=>{ S.sound = !S.sound; if(S.sound) initAudio(); sync(); }; el('colorBtn').onclick = ()=>{ S.colorful = !S.colorful; applyPalette(S.colorful); sync(); }; el('fold').onclick = ()=>{
+el('plate').classList.toggle('min');
+  el('fold').textContent = el('plate').classList.contains('min') ? '+' : '—'; }; addEventListener('keydown', e=>{ 
+  if(e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if(k === ' '){ e.preventDefault(); 
+  setPower(!S.power); } else if(k === 'p') togglePlug(); else if(k === 'e') toggleExplode(); else if(k === 'o'){ S.osc = 
+  !S.osc; sync(); }
+  else if(k === 'r') el('resetBtn').click(); else if(k === 'c') el('colorBtn').click(); else if('0123'.includes(k)) setSpeed(+k);
+});
+function sync(){ el('plugState').textContent = S.plugged ? 'Connected' : 'Unplugged'; 
+  el('plugBtn').querySelector('span').textContent = S.plugged ? 'Pull the plug out' : 'Plug into socket'; 
+  el('plugBtn').classList.toggle('on', S.plugged); el('powerBtn').querySelector('span').textContent = S.power ? 'Turn off' : 
+  'Turn on'; el('powerBtn').classList.toggle('on', S.power); el('lamp').classList.toggle('live', S.power); const active = 
+  S.power ? S.speed : 0; [...el('speedSeg').children].forEach(b=>b.classList.toggle('sel', +b.dataset.s === active)); 
+  [...el('oscSeg').children].forEach(b=>b.classList.toggle('sel', +b.dataset.r === S.oscRange)); el('oscState').textContent = 
+  S.osc ? S.oscRange+'° sweep' : 'Off'; el('oscBtn').querySelector('span').textContent = S.osc ? 'Lock the head' : 'Start swinging'; el('oscBtn').classList.toggle('on', S.osc); el('explodeBtn').querySelector('span').textContent = S.exploded ? 
+  'Reassemble' : 'Disassemble'; el('soundBtn').textContent = S.sound ? 'Sound on' : 'Sound off'; 
+  el('soundBtn').classList.toggle('act', S.sound); el('colorBtn').textContent = S.colorful ? 'Colors on' : 'Colors off';
+  el('colorBtn').classList.toggle('act', S.colorful); baseButtons.forEach((b,i)=>{
+    const on = (i === active); b.userData.cap.material.emissiveIntensity = on ? 1.6 : 0; 
+    b.userData.cap.material.color.setHex(on ? 0xff9c26 : 0x3a3f47); b.position.y = on ? .090 : .098; b.userData.cap.position.y 
+    = on ? .108 : .116;
+  });
+  S.spinTarget = (S.power && S.plugged && !S.exploded) ? SPEED_RAD[S.speed] : 0;
+}
+/* --------------------------------------------------------- audio */ let ac=null, noiseGain, lp, osc, oscGain; function 
+initAudio(){
+  if(ac) { if(ac.state==='suspended') ac.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; 
+  if(!AC) return; ac = new AC(); const len = 2*ac.sampleRate, buf = ac.createBuffer(1,len,ac.sampleRate), d = 
+  buf.getChannelData(0); let last = 0; for(let i=0;i<len;i++){ const w = Math.random()*2-1; last = (last + .022*w)/1.022; d[i] 
+  = last*3.2; } const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; lp = ac.createBiquadFilter(); 
+  lp.type='lowpass'; lp.frequency.value=300; lp.Q.value=.6; noiseGain = ac.createGain(); noiseGain.gain.value = 0; 
+  src.connect(lp); lp.connect(noiseGain); noiseGain.connect(ac.destination); src.start(); osc = ac.createOscillator(); 
+  osc.type='sawtooth'; osc.frequency.value=45; const olp = ac.createBiquadFilter(); olp.type='lowpass'; 
+  olp.frequency.value=520; oscGain = ac.createGain(); oscGain.gain.value = 0; osc.connect(olp); olp.connect(oscGain); 
+  oscGain.connect(ac.destination); osc.start();
+}
+function updateAudio(){ if(!ac) return; const n = S.spin/SPEED_RAD[3], t = ac.currentTime; 
+  noiseGain.gain.setTargetAtTime(S.sound ? .085*n : 0, t, .14); lp.frequency.setTargetAtTime(260 + 1100*n, t, .14); 
+  oscGain.gain.setTargetAtTime(S.sound ? .014*n : 0, t, .14); osc.frequency.setTargetAtTime(36 + 72*n, t, .18);
+}
+/* --------------------------------------------------------- loop */ const clock = new T.Clock(); const tmpV = new 
+T.Vector3(); let rpmShown = 0; function tick(){
+  const dt = Math.min(clock.getDelta(), .05);
+  // plug travel
+  const pt = S.plugged ? 1 : 0; if(Math.abs(S.plugT - pt) > 1e-4){ S.plugT += clamp(pt - S.plugT, -1, 1) * Math.min(1, 
+    dt*2.4); if(Math.abs(S.plugT-pt) < .002) S.plugT = pt; cordDirty = true;
+  }
+  plugGroup.position.copy(PLUG_OUT).lerp(PLUG_IN, easeIO(S.plugT)); if(cordDirty){ rebuildCord(); cordDirty = false; }
+  // spin-up / spin-down with inertia
+  const rate = S.spinTarget > S.spin ? 4.2 : 2.0; S.spin += (S.spinTarget - S.spin) * Math.min(1, dt*rate); if(S.spin < .02) 
+  S.spin = 0; bladeAsm.rotation.z -= S.spin*dt; M.blade.opacity = 1 - .42*(S.spin/SPEED_RAD[3]); M.led.emissiveIntensity = 
+  S.power ? 1.4 : 0;
+  // oscillation
+  if(S.osc && S.spin > .5) S.oscPhase += dt * .55; headYaw.rotation.y = Math.sin(S.oscPhase) * (S.oscRange*.5*DEG); 
+  headTilt.rotation.x = -S.tilt*DEG;
+  // explode
+  const et = S.exploded ? 1 : 0; S.expT += (et - S.expT) * Math.min(1, dt*3.1); if(Math.abs(S.expT-et) < .001) S.expT = et; 
+  const e = easeIO(clamp(S.expT,0,1)); for(const p of parts) p.obj.position.copy(p.home).addScaledVector(p.off, e);
+  // callout labels
+  const show = e > .04; for(const p of parts){ if(!show){ if(p.el.style.opacity !== '0') p.el.style.opacity = 0; continue; } 
+    p.obj.getWorldPosition(tmpV).add(p.lo); tmpV.project(camera); const vis = tmpV.z < 1; p.el.style.opacity = vis ? e : 0; 
+    p.el.style.left = ((tmpV.x*.5+.5)*innerWidth)+'px'; p.el.style.top = ((-tmpV.y*.5+.5)*innerHeight)+'px';
+  }
+  // readout
+  const rpm = Math.round(S.spin*60/(2*Math.PI)/5)*5; if(rpm !== rpmShown){ rpmShown = rpm; el('rpm').innerHTML = 
+  rpm+'<i>rpm</i>'; } el('ang').innerHTML = Math.round(headYaw.rotation.y/DEG)+'<i>°</i>'; updateAudio(); updateControls(); 
+  renderer.render(scene, camera);
+}
+addEventListener('resize', ()=>{ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); 
+  renderer.setSize(innerWidth, innerHeight);
+});
+sync(); rebuildCord(); renderer.setAnimationLoop(tick); 
+setTimeout(()=>document.getElementById('loading').classList.add('gone'), 260);
+})();
+</script> </body> </html>
